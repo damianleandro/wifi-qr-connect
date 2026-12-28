@@ -1,0 +1,53 @@
+name: Build Windows .exe & Linux App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build Windows single-file ConectorWiFiQR.exe
+        shell: pwsh
+        run: .\packaging\build_windows.ps1 -OneFile
+      - name: Verify Windows Executable
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist\ConectorWiFiQR.exe")) {
+            throw "No se generó dist\ConectorWiFiQR.exe"
+          }
+          Get-Item "dist\ConectorWiFiQR.exe" | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConectorWiFiQR-windows-exe
+          path: dist/ConectorWiFiQR.exe
+
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install native zbar & build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libzbar0
+          python3 -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e ".[build]"
+      - name: Build & Verify Linux Desktop App
+        run: bash packaging/build_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConectorWiFiQR-linux-x86_64
+          path: dist/ConectorWiFiQR-linux-*.tar.gz

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0284c7">
+  <title>Inspector QR Seguro</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <div class="brand">
+        <img src="./icon.svg" alt="" class="brand-logo" width="44" height="44">
+        <div>
+          <h1>Inspector QR Seguro</h1>
+          <p class="subtitle">Lee qué hay detrás de un QR antes de abrir o conectar</p>
+        </div>
+      </div>
+      <span id="engine-badge" class="badge badge-ok">Escáner universal listo</span>
+    </header>
+
+    <nav aria-label="Modos de uso">
+      <div class="tabs" role="tablist">
+        <button id="tab-scan" role="tab" type="button" aria-selected="true" aria-controls="panel-scan" class="tab-btn is-active">
+          Cámara
+        </button>
+        <button id="tab-upload" role="tab" type="button" aria-selected="false" aria-controls="panel-upload" tabindex="-1" class="tab-btn">
+          Foto / Texto
+        </button>
+        <button id="tab-generate" role="tab" type="button" aria-selected="false" aria-controls="panel-generate" tabindex="-1" class="tab-btn">
+          Generar QR
+        </button>
+      </div>
+    </nav>
+
+    <!-- PANEL 1: CÁMARA EN VIVO -->
+    <section id="panel-scan" role="tabpanel" aria-labelledby="tab-scan" class="card">
+      <div class="light-bar" aria-live="polite">
+        <div class="light-left">
+          <span id="light-dot" class="dot"></span>
+          <span id="light-text">Toca «Iniciar cámara» para escanear cualquier QR</span>
+        </div>
+        <span id="light-metrics" class="mono-sm">Luz: —</span>
+      </div>
+
+      <div class="viewport">
+        <video id="camera-video" autoplay playsinline muted></video>
+        <canvas id="camera-overlay" width="640" height="480" aria-hidden="true"></canvas>
+        <div id="camera-pill" class="pill" aria-live="polite">Listo para escanear</div>
+        <div id="pass-badge" class="pill-top" hidden></div>
+      </div>
+
+      <div class="controls-row">
+        <button id="btn-camera-toggle" type="button" class="btn btn-primary">Iniciar cámara</button>
+        <button id="btn-capture-deep" type="button" class="btn btn-secondary" disabled>Capturar y analizar</button>
+        <select id="camera-select" aria-label="Seleccionar cámara">
+          <option value="">Cámara trasera (auto)</option>
+        </select>
+      </div>
+
+      <div class="sliders-box">
+        <div class="kv-top">
+          <span class="kv-key">Ajustes para brillo extremo o baja resolución</span>
+          <button id="btn-reset-sliders" type="button" class="btn btn-link">Restablecer</button>
+        </div>
+        <div class="sliders-grid">
+          <label class="slider-label">
+            <span class="slider-head"><span>Brillo</span><strong id="val-brightness">100%</strong></span>
+            <input id="slider-brightness" type="range" min="40" max="200" step="5" value="100">
+          </label>
+          <label class="slider-label">
+            <span class="slider-head"><span>Contraste</span><strong id="val-contrast">100%</strong></span>
+            <input id="slider-contrast" type="range" min="50" max="250" step="5" value="100">
+          </label>
+          <label class="slider-label">
+            <span class="slider-head"><span>Zoom</span><strong id="val-zoom">1.0×</strong></span>
+            <input id="slider-zoom" type="range" min="1" max="2.5" step="0.25" value="1">
+          </label>
+        </div>
+      </div>
+
+      <div id="camera-error" class="alert-box" role="alert" hidden>
+        <strong id="camera-error-title"></strong>
+        <p id="camera-error-desc" class="muted" style="margin-top:4px;"></p>
+        <div class="controls-row" style="margin-top:8px;">
+          <button id="btn-camera-retry" type="button" class="btn btn-primary">Reintentar</button>
+          <button id="btn-go-upload" type="button" class="btn btn-secondary">Subir foto del QR</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: FOTO / PEGAR / TEXTO -->
+    <section id="panel-upload" role="tabpanel" aria-labelledby="tab-upload" class="card" hidden>
+      <h2>Leer QR desde una foto o texto</h2>
+      <p class="muted">Funciona 100% en tu celular con <strong>jsQR</strong> integrado (sin necesidad de instalar nada).</p>
+
+      <label id="dropzone" for="file-input" class="dropzone">
+        <input id="file-input" type="file" accept="image/*" class="sr-only">
+        <strong>Toca aquí para elegir o tomar una foto</strong>
+        <p class="muted" style="margin-top:4px;">Soporta PNG, JPG, WebP, capturas oscuras y reflejos</p>
+      </label>
+
+      <img id="upload-preview" class="preview-img" alt="Vista previa del código QR" hidden>
+      <p id="upload-status" class="muted" aria-live="polite"></p>
+
+      <div class="kv-box">
+        <label for="manual-input" class="kv-key" style="display:block; margin-bottom:6px;">O inspecciona un texto / enlace QR manualmente:</label>
+        <div class="controls-row">
+          <input id="manual-input" type="text" placeholder="WIFI:T:WPA;S:MiRed;P:Clave123;; o https://..." autocomplete="off" spellcheck="false">
+          <button id="btn-inspect-manual" type="button" class="btn btn-primary">Inspeccionar</button>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <button id="btn-demo-wifi" type="button" class="btn btn-secondary">Probar ejemplo Wi-Fi</button>
+        <button id="btn-demo-url" type="button" class="btn btn-secondary">Probar ejemplo Enlace</button>
+      </div>
+    </section>
+
+    <!-- PANEL 3: GENERAR QR WI-FI -->
+    <section id="panel-generate" role="tabpanel" aria-labelledby="tab-generate" class="card" hidden>
+      <h2>Generar QR Wi-Fi y tarjeta imprimible</h2>
+      <p class="muted">Crea un QR estándar escaneable desde Android, iPhone y esta misma página.</p>
+
+      <form id="gen-form" class="kv-list" novalidate>
+        <div>
+          <label for="gen-ssid" class="kv-key" style="display:block; margin-bottom:4px;">Nombre de red (SSID)</label>
+          <input id="gen-ssid" type="text" required maxlength="64" placeholder="Ej. MiCasa_5G" autocomplete="off">
+        </div>
+        <div>
+          <label for="gen-security" class="kv-key" style="display:block; margin-bottom:4px;">Seguridad</label>
+          <select id="gen-security">
+            <option value="WPA_PSK" selected>WPA / WPA2 (Estándar)</option>
+            <option value="WPA3_SAE">WPA3 (SAE)</option>
+            <option value="WEP">WEP</option>
+            <option value="OPEN">Abierta (sin contraseña)</option>
+          </select>
+        </div>
+        <div id="gen-pw-wrap">
+          <label for="gen-password" class="kv-key" style="display:block; margin-bottom:4px;">Contraseña</label>
+          <input id="gen-password" type="password" placeholder="Mínimo 8 caracteres para WPA/WPA2" autocomplete="new-password">
+        </div>
+        <div class="controls-row">
+          <label class="checkbox-inline"><input id="gen-hidden" type="checkbox"> Red oculta</label>
+          <label class="checkbox-inline"><input id="gen-dark" type="checkbox"> Modo oscuro</label>
+          <label class="checkbox-inline"><input id="gen-card-pw" type="checkbox" checked> Mostrar clave en tarjeta</label>
+        </div>
+        <p id="gen-error" class="alert-box" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary">Generar código QR</button>
+      </form>
+
+      <div id="gen-result" class="gen-result" hidden>
+        <canvas id="gen-canvas" width="240" height="240"></canvas>
+        <code id="gen-uri" class="raw-box" style="width:100%;"></code>
+        <div class="controls-row" style="width:100%;">
+          <a id="btn-dl-qr" class="btn btn-primary" download="wifi-qr.png" href="#">Descargar QR (PNG)</a>
+          <button id="btn-dl-card" type="button" class="btn btn-secondary">Tarjeta imprimible (PNG)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TARJETA DE INSPECCIÓN DE SEGURIDAD (PRE-ACCIÓN) -->
+    <section id="inspect-card" class="card inspect-card" role="region" aria-label="Inspección de seguridad del QR" hidden>
+      <div class="inspect-head">
+        <div class="badges-row">
+          <span id="inspect-type" class="badge badge-info">Tipo</span>
+          <span id="inspect-risk" class="badge badge-ok">Riesgo</span>
+        </div>
+        <button id="btn-close-inspect" type="button" class="btn btn-link">Escanear otro</button>
+      </div>
+
+      <h2 id="inspect-title">Datos detectados</h2>
+      <p id="inspect-summary" class="muted"></p>
+
+      <div id="inspect-fields" class="kv-list"></div>
+      <ul id="inspect-warnings" class="warnings-list" hidden></ul>
+
+      <div id="inspect-actions" class="controls-row"></div>
+
+      <details>
+        <summary class="kv-key" style="cursor:pointer;">Ver contenido técnico sin ejecutar</summary>
+        <pre id="inspect-raw" class="raw-box" style="margin-top:6px;"></pre>
+      </details>
+
+      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- HISTORIAL DE SESIÓN (sin contraseñas ni secretos) -->
+    <section id="history-card" class="card">
+      <div class="inspect-head">
+        <h2>Últimos escaneos (solo en memoria)</h2>
+        <button id="btn-clear-history" type="button" class="btn btn-link">Limpiar</button>
+      </div>
+      <p id="history-empty" class="muted">Ningún QR escaneado en esta sesión. Nunca se guardan contraseñas ni claves 2FA.</p>
+      <ul id="history-list" class="history-list"></ul>
+    </section>
+
+    <footer class="footer-note">
+      <p>
+        Todo se procesa localmente en tu dispositivo (motor puro JavaScript <strong>jsQR</strong>).
+        ¿Quieres conectar automáticamente al Wi-Fi en Windows? Descarga la app de escritorio
+        <a href="https://github.com/damianleandro/wifi-qr-connect/actions" target="_blank" rel="noopener noreferrer">ConectorWiFiQR.exe</a>.
+      </p>
+    </footer>
+  </div>
+
+  <canvas id="work-canvas" hidden></canvas>
+  <canvas id="card-canvas" hidden></canvas>
+
+  <!-- Motor universal puro JavaScript bundled localmente (zero BarcodeDetector required!) -->
+  <script src="./vendor/jsQR.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

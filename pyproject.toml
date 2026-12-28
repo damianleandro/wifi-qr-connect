@@ -1,0 +1,113 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wifi-qr-connect"
+version = "0.1.0"
+description = "Aplicación local para escanear códigos QR Wi-Fi desde un celular con la cámara integrada y conectarse a internet"
+readme = "PROJECT.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "python-multipart>=0.0.9",
+    "pillow>=10.4.0",
+    "zxing-cpp>=2.2.0",
+    "pyzbar>=0.1.9",
+    "qrcode>=7.4.2",
+    "pydantic>=2.9.0",
+    "dnspython>=2.6.0",
+    "ifaddr>=0.2.0",
+    "aiofiles>=24.1.0",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "pywebview>=5.1",
+]
+build = [
+    "pyinstaller>=6.10.0",
+]
+dev = [
+    "httpx>=0.27.0",
+    "pytest>=8.3.0",
+    "playwright==1.65.2",
+    "ruff>=0.6.0",
+    "mypy>=1.11.0",
+]
+
+[project.scripts]
+wifi-qr-connect = "wifi_qr_connect.cli:main"
+
+[project.gui-scripts]
+wifi-qr-connect-desktop = "wifi_qr_connect.desktop:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["wifi_qr_connect*"]
+
+[tool.setuptools.package-data]
+wifi_qr_connect = ["web/static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: fast isolated unit tests",
+    "integration: FastAPI and CLI integration tests",
+    "e2e: full end-to-end Playwright and live-server tests",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+]
+ignore = [
+    "E501",  # handled by formatter / long Spanish messages & URIs
+    "UP042", # PROJECT.md interface contract explicitly specifies (str, Enum)
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["wifi_qr_connect"]
+explicit_package_bases = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "pyzbar.*",
+    "qrcode.*",
+    "aiofiles.*",
+    "multipart.*",
+    "zxingcpp.*",
+    "ifaddr.*",
+    "dns.*",
+    "webview.*",
+]
+ignore_missing_imports = true

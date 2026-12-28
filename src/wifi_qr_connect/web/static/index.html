@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="session-token" content="__SESSION_TOKEN__">
+  <title>Conector Wi-Fi por QR</title>
+  <meta name="theme-color" content="#0284c7">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a href="#contenido-principal" class="skip-link visually-hidden">Saltar al contenido principal</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <circle cx="12" cy="20" r="1" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div>
+          <h1 data-testid="app-title">Conector Wi-Fi por QR</h1>
+          <p class="subtitle">Escanea el código QR de un celular con la cámara integrada para conectarte a internet</p>
+        </div>
+      </div>
+
+      <div class="status-bar" data-testid="system-status-bar" role="status" aria-live="polite">
+        <span class="badge badge-neutral" data-testid="backend-badge">Detectando adaptador…</span>
+        <span class="badge badge-muted" data-testid="connection-badge">Sin conexión activa</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="contenido-principal" class="app-layout" tabindex="-1">
+    <div class="primary-column">
+      <nav aria-label="Modos de escaneo y generación">
+        <div class="tab-list" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            id="tab-camera"
+            aria-selected="true"
+            aria-controls="panel-camera"
+            class="tab-button is-active"
+            data-testid="tab-camera"
+          >
+            Cámara en vivo
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-upload"
+            aria-selected="false"
+            aria-controls="panel-upload"
+            tabindex="-1"
+            class="tab-button"
+            data-testid="tab-upload"
+          >
+            Subir imagen
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-generate"
+            aria-selected="false"
+            aria-controls="panel-generate"
+            tabindex="-1"
+            class="tab-button"
+            data-testid="tab-generate"
+          >
+            Generar QR
+          </button>
+        </div>
+      </nav>
+
+      <!-- Panel 1: Cámara en vivo -->
+      <section
+        id="panel-camera"
+        role="tabpanel"
+        aria-labelledby="tab-camera"
+        class="card panel-card"
+        data-testid="panel-camera"
+      >
+        <div class="panel-header">
+          <h2>Escanear con cámara integrada</h2>
+          <p class="helper-text">Apunta la pantalla del celular hacia la cámara. Al detectar una red Wi-Fi te pediremos confirmación antes de conectar.</p>
+        </div>
+
+        <div class="camera-stage" id="camera-stage">
+          <video
+            id="camera-video"
+            data-testid="camera-video"
+            autoplay
+            playsinline
+            muted
+          ></video>
+          <canvas
+            id="camera-overlay"
+            data-testid="camera-overlay"
+            width="640"
+            height="480"
+            aria-hidden="true"
+          ></canvas>
+          <div class="camera-pill" id="camera-status-pill" aria-live="polite">Iniciando cámara…</div>
+        </div>
+
+        <div class="camera-controls">
+          <div class="select-wrap">
+            <label for="camera-select" class="visually-hidden">Seleccionar cámara</label>
+            <select id="camera-select" data-testid="camera-select" aria-label="Seleccionar cámara">
+              <option value="">Cámara predeterminada</option>
+            </select>
+          </div>
+          <div class="button-row">
+            <button type="button" class="btn btn-primary" data-testid="btn-camera-toggle">
+              Pausar cámara
+            </button>
+            <button type="button" class="btn btn-secondary" data-testid="btn-camera-mirror" aria-pressed="false">
+              Espejar vista
+            </button>
+          </div>
+        </div>
+
+        <div class="alert alert-error" data-testid="camera-error" role="alert" hidden>
+          <div class="alert-body">
+            <strong id="camera-error-title">No se pudo acceder a la cámara</strong>
+            <p id="camera-error-desc"></p>
+          </div>
+          <div class="button-row">
+            <button type="button" class="btn btn-primary" data-testid="btn-camera-retry">
+              Reintentar cámara
+            </button>
+            <button type="button" class="btn btn-secondary" data-testid="btn-fallback-upload">
+              Subir imagen en su lugar
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 2: Subir imagen -->
+      <section
+        id="panel-upload"
+        role="tabpanel"
+        aria-labelledby="tab-upload"
+        class="card panel-card"
+        data-testid="panel-upload"
+        hidden
+      >
+        <div class="panel-header">
+          <h2>Escanear desde una imagen</h2>
+          <p class="helper-text">Arrastra una foto del código QR, selecciona un archivo (PNG, JPG, WebP) o pega una captura con <kbd>Ctrl</kbd>+<kbd>V</kbd>.</p>
+        </div>
+
+        <div class="dropzone" data-testid="upload-dropzone" tabindex="0" role="button" aria-describedby="upload-hint">
+          <input
+            type="file"
+            id="upload-file-input"
+            name="file"
+            accept="image/*"
+            class="file-input-overlay"
+            data-testid="upload-file-input"
+          >
+          <div class="dropzone-content">
+            <p class="dropzone-title">Suelta aquí una imagen o haz clic para seleccionarla</p>
+            <p id="upload-hint" class="helper-text">Compatible con capturas oscuras, rotadas o con reflejos (máx. 15 MB)</p>
+          </div>
+        </div>
+
+        <div class="upload-preview-wrap" id="upload-preview-wrap" hidden>
+          <img
+            id="upload-preview"
+            data-testid="upload-preview"
+            alt="Vista previa de la imagen del código QR cargada"
+            hidden
+          >
+        </div>
+      </section>
+
+      <!-- Panel 3: Generar QR Wi-Fi -->
+      <section
+        id="panel-generate"
+        role="tabpanel"
+        aria-labelledby="tab-generate"
+        class="card panel-card"
+        data-testid="panel-generate"
+        hidden
+      >
+        <div class="panel-header">
+          <h2 id="generate-heading">Generar código QR Wi-Fi</h2>
+          <p class="helper-text">Crea un código QR estándar compatible con Android, iOS y esta aplicación.</p>
+        </div>
+
+        <form class="form-stack" data-testid="generate-form" aria-labelledby="generate-heading" method="post" novalidate>
+          <div class="form-field">
+            <label for="gen-ssid">Nombre de la red (SSID) <span aria-hidden="true">*</span></label>
+            <input
+              type="text"
+              id="gen-ssid"
+              name="ssid"
+              data-testid="gen-ssid"
+              required
+              maxlength="64"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Ej. MiRedWiFi"
+            >
+          </div>
+
+          <div class="form-field">
+            <label for="gen-security">Tipo de seguridad</label>
+            <select id="gen-security" name="security" data-testid="gen-security">
+              <option value="WPA_PSK" selected>WPA / WPA2 (Estándar)</option>
+              <option value="WPA3_SAE">WPA3 (SAE)</option>
+              <option value="WEP">WEP (Heredado)</option>
+              <option value="OPEN">Abierta (sin contraseña)</option>
+            </select>
+          </div>
+
+          <div class="form-field" id="gen-password-field">
+            <label for="gen-password">Contraseña</label>
+            <span id="gen-password-hint" class="helper-text">WPA/WPA2 requiere entre 8 y 63 caracteres ASCII (o 64 hex).</span>
+            <input
+              type="password"
+              id="gen-password"
+              name="password"
+              data-testid="gen-password"
+              autocomplete="new-password"
+              aria-describedby="gen-password-hint"
+              placeholder="Ingresa la clave Wi-Fi"
+            >
+          </div>
+
+          <div class="checkbox-group">
+            <div class="checkbox-row">
+              <input type="checkbox" id="gen-hidden" name="hidden" data-testid="gen-hidden">
+              <label for="gen-hidden">Red oculta (no difunde SSID)</label>
+            </div>
+            <div class="checkbox-row">
+              <input type="checkbox" id="gen-dark-mode" name="dark_mode" data-testid="gen-dark-mode">
+              <label for="gen-dark-mode">Estilo modo oscuro (invertido)</label>
+            </div>
+          </div>
+
+          <div class="alert alert-error" id="generate-error" role="alert" hidden></div>
+
+          <div class="button-row">
+            <button type="submit" class="btn btn-primary" data-testid="btn-generate-qr">
+              Generar código QR
+            </button>
+          </div>
+        </form>
+
+        <div class="generated-result" data-testid="generated-qr-result" hidden>
+          <img
+            id="generated-qr-img"
+            data-testid="generated-qr-img"
+            alt="Código QR Wi-Fi generado"
+          >
+          <div class="generated-meta">
+            <p class="field-label">URI Wi-Fi canónica</p>
+            <code class="mono-box" data-testid="generated-wifi-uri"></code>
+            <div class="button-row">
+              <a
+                id="btn-download-qr"
+                class="btn btn-secondary"
+                data-testid="btn-download-qr"
+                download="wifi-qr.png"
+                href="#"
+              >
+                Descargar PNG
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta de error de escaneo / QR no Wi-Fi / DPP / Enterprise -->
+      <section
+        class="card alert-card"
+        data-testid="scan-error-card"
+        role="alert"
+        aria-live="assertive"
+        hidden
+      >
+        <div class="alert-header">
+          <span class="badge badge-warn" data-testid="scan-error-type">QR no compatible</span>
+        </div>
+        <p class="alert-message" data-testid="scan-error-message"></p>
+        <div class="preview-block" id="scan-error-preview-wrap" hidden>
+          <p class="field-label">Contenido detectado (solo texto, sin abrir enlaces):</p>
+          <pre class="mono-box" data-testid="scan-error-preview"></pre>
+        </div>
+        <div class="button-row">
+          <button type="button" class="btn btn-secondary" data-testid="btn-dismiss-scan-error">
+            Escanear otro QR
+          </button>
+        </div>
+      </section>
+
+      <!-- Tarjeta de confirmación previa a la conexión -->
+      <section
+        class="card confirm-card"
+        data-testid="confirmation-card"
+        role="region"
+        aria-label="Confirmar conexión Wi-Fi"
+        hidden
+      >
+        <div class="card-title-row">
+          <h2>Confirmar conexión Wi-Fi</h2>
+          <span class="badge badge-accent" data-testid="confirm-security">WPA / WPA2</span>
+          <span class="badge badge-warn" data-testid="confirm-hidden-badge" hidden>Red oculta</span>
+        </div>
+
+        <dl class="detail-grid">
+          <div class="detail-row">
+            <dt>Nombre de la red (SSID)</dt>
+            <dd class="ssid-value" data-testid="confirm-ssid"></dd>
+          </div>
+          <div class="detail-row" id="confirm-password-row">
+            <dt>Contraseña</dt>
+            <dd class="password-display-row">
+              <span class="password-mask" data-testid="confirm-password">••••••••</span>
+              <button
+                type="button"
+                class="btn btn-ghost"
+                data-testid="btn-toggle-password"
+                aria-pressed="false"
+              >
+                Mostrar
+              </button>
+            </dd>
+          </div>
+        </dl>
+
+        <ul class="warning-list" data-testid="confirm-warnings" hidden></ul>
+
+        <div class="button-row confirm-actions">
+          <button type="button" class="btn btn-primary" data-testid="btn-connect">
+            Conectar a esta red
+          </button>
+          <button type="button" class="btn btn-secondary" data-testid="btn-cancel-confirm">
+            Cancelar
+          </button>
+        </div>
+      </section>
+
+      <!-- Stepper de progreso de conexión -->
+      <section
+        class="card stepper-card"
+        data-testid="connection-stepper"
+        aria-label="Progreso de conexión"
+        hidden
+      >
+        <h2>Progreso de la conexión</h2>
+        <ol class="stepper-list">
+          <li class="step-item" data-testid="step-profile" data-step-state="pending">
+            <span class="step-dot" aria-hidden="true">1</span>
+            <span class="step-label">Preparar perfil Wi-Fi</span>
+          </li>
+          <li class="step-item" data-testid="step-associate" data-step-state="pending">
+            <span class="step-dot" aria-hidden="true">2</span>
+            <span class="step-label">Conectar a la red Wi-Fi</span>
+          </li>
+          <li class="step-item" data-testid="step-internet" data-step-state="pending">
+            <span class="step-dot" aria-hidden="true">3</span>
+            <span class="step-label">Verificar acceso a internet</span>
+          </li>
+        </ol>
+      </section>
+
+      <!-- Banner de resultado y diagnóstico -->
+      <section
+        class="card result-card"
+        data-testid="result-banner"
+        data-outcome=""
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <div class="result-header">
+          <h2 id="result-heading">Resultado de la conexión</h2>
+        </div>
+        <p class="result-message" data-testid="result-message"></p>
+
+        <div class="diagnostics-grid" data-testid="result-diagnostics">
+          <div class="diag-item">
+            <span class="diag-label">Dirección IP</span>
+            <span class="diag-val" data-testid="result-ip">—</span>
+          </div>
+          <div class="diag-item">
+            <span class="diag-label">DNS</span>
+            <span class="diag-val" data-testid="result-dns">—</span>
+          </div>
+          <div class="diag-item">
+            <span class="diag-label">HTTP 204</span>
+            <span class="diag-val" data-testid="result-http">—</span>
+          </div>
+        </div>
+
+        <div class="planned-commands-wrap" id="planned-commands-wrap" hidden>
+          <p class="field-label">Comandos planificados (contraseñas redactadas):</p>
+          <pre class="mono-box" id="planned-commands-box"></pre>
+        </div>
+
+        <div class="button-row result-actions">
+          <a
+            class="btn btn-primary"
+            data-testid="captive-portal-link"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+          >
+            Abrir portal cautivo
+          </a>
+          <button type="button" class="btn btn-secondary" data-testid="btn-recheck-connectivity">
+            Verificar internet de nuevo
+          </button>
+          <button type="button" class="btn btn-ghost" data-testid="btn-retry-scan">
+            Escanear otro QR
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="sidebar-column" aria-label="Historial de sesión">
+      <section class="card history-card" data-testid="history-panel">
+        <div class="history-header">
+          <h2>Historial de sesión</h2>
+          <button type="button" class="btn btn-ghost btn-sm" data-testid="btn-clear-history">
+            Limpiar historial
+          </button>
+        </div>
+        <p class="helper-text">Solo en memoria durante esta sesión. Nunca se guardan contraseñas.</p>
+        <p class="empty-state" data-testid="history-empty">Aún no hay intentos de conexión en esta sesión.</p>
+        <ul class="history-list" data-testid="history-list"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
