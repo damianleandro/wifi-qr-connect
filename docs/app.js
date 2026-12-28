@@ -124,9 +124,12 @@
       `set "TMPXML=%TEMP%\\wifi_qr_%RANDOM%.xml"`,
       `powershell -NoProfile -Command "[IO.File]::WriteAllBytes('%TMPXML%', [Convert]::FromBase64String('${xmlB64}'))"`,
       `netsh wlan add profile filename="%TMPXML%" user=current`,
-      `del /f /q "%TMPXML%" >nul 2>&1`,
+      `powershell -NoProfile -Command "if (Test-Path '%TMPXML%') { $n = (Get-Item '%TMPXML%').Length; [IO.File]::WriteAllBytes('%TMPXML%', (New-Object byte[] $n)); Remove-Item -Force '%TMPXML%' }"`,
       `netsh wlan connect name="${safeSsid}" ssid="${safeSsid}"`,
+      "echo.",
+      "echo Este archivo se eliminara automaticamente al cerrar esta ventana.",
       "pause",
+      `(goto) 2>nul & del /f /q "%~f0"`,
     ].join("\r\n");
   }
 
