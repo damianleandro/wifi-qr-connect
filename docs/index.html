@@ -19,7 +19,11 @@
           <p class="subtitle">Lee qué hay detrás de un QR antes de abrir o conectar</p>
         </div>
       </div>
-      <span id="engine-badge" class="badge badge-ok">Escáner universal listo</span>
+      <div class="header-tools">
+        <button id="btn-sound-toggle" type="button" class="icon-btn" aria-pressed="true" title="Activar o silenciar aviso sonoro">🔊</button>
+        <button id="btn-theme-toggle" type="button" class="icon-btn" aria-pressed="false" title="Cambiar tema claro/oscuro">☀️</button>
+        <span id="engine-badge" class="badge badge-ok">Escáner listo</span>
+      </div>
     </header>
 
     <nav aria-label="Modos de uso">
@@ -56,6 +60,7 @@
       <div class="controls-row">
         <button id="btn-camera-toggle" type="button" class="btn btn-primary">Iniciar cámara</button>
         <button id="btn-capture-deep" type="button" class="btn btn-secondary" disabled>Capturar y analizar</button>
+        <button id="btn-torch-toggle" type="button" class="btn btn-secondary" aria-pressed="false" hidden>🔦 Linterna</button>
         <select id="camera-select" aria-label="Seleccionar cámara">
           <option value="">Cámara trasera (auto)</option>
         </select>
@@ -164,6 +169,18 @@
 
     <!-- TARJETA DE INSPECCIÓN DE SEGURIDAD (PRE-ACCIÓN) -->
     <section id="inspect-card" class="card inspect-card" role="region" aria-label="Inspección de seguridad del QR" hidden>
+      <div id="inspect-verdict" class="verdict-banner verdict-ok" role="status" aria-live="polite">
+        <span id="verdict-icon" class="verdict-icon" aria-hidden="true"></span>
+        <div class="verdict-body">
+          <div class="verdict-top">
+            <strong id="verdict-label">Seguro para continuar</strong>
+            <span id="verdict-score" class="verdict-score">100/100</span>
+          </div>
+          <p id="verdict-desc" class="verdict-desc"></p>
+          <div class="score-track" aria-hidden="true"><div id="verdict-bar" class="score-fill"></div></div>
+        </div>
+      </div>
+
       <div class="inspect-head">
         <div class="badges-row">
           <span id="inspect-type" class="badge badge-info">Tipo</span>
@@ -177,6 +194,13 @@
 
       <div id="inspect-fields" class="kv-list"></div>
       <ul id="inspect-warnings" class="warnings-list" hidden></ul>
+
+      <div id="inspect-danger-gate" class="danger-gate" hidden>
+        <label class="checkbox-inline">
+          <input id="chk-accept-risk" type="checkbox">
+          <span>Entiendo el riesgo y quiero desbloquear las acciones</span>
+        </label>
+      </div>
 
       <div id="inspect-actions" class="controls-row"></div>
 
@@ -192,7 +216,10 @@
     <section id="history-card" class="card">
       <div class="inspect-head">
         <h2>Últimos escaneos (solo en memoria)</h2>
-        <button id="btn-clear-history" type="button" class="btn btn-link">Limpiar</button>
+        <div class="badges-row">
+          <button id="btn-export-history" type="button" class="btn btn-link" hidden>Exportar CSV</button>
+          <button id="btn-clear-history" type="button" class="btn btn-link">Limpiar</button>
+        </div>
       </div>
       <p id="history-empty" class="muted">Ningún QR escaneado en esta sesión. Nunca se guardan contraseñas ni claves 2FA.</p>
       <ul id="history-list" class="history-list"></ul>

@@ -497,3 +497,174 @@ input[type="password"] {
   height: 18px;
   accent-color: var(--primary);
 }
+
+/* Utilidades de cabecera (sonido, tema) */
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.icon-btn[aria-pressed="false"] {
+  opacity: 0.72;
+}
+
+/* Banner de veredicto de seguridad */
+.verdict-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid transparent;
+}
+
+.verdict-ok {
+  background: var(--success-bg);
+  border-color: rgba(34, 197, 94, 0.55);
+  color: #dcfce7;
+}
+
+.verdict-warn {
+  background: var(--warn-bg);
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fef3c7;
+}
+
+.verdict-danger {
+  background: var(--danger-bg);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fee2e2;
+}
+
+.verdict-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.verdict-ok .verdict-icon { background: rgba(34, 197, 94, 0.24); color: #4ade80; }
+.verdict-warn .verdict-icon { background: rgba(245, 158, 11, 0.24); color: #fbbf24; }
+.verdict-danger .verdict-icon { background: rgba(248, 113, 113, 0.26); color: #f87171; }
+
+.verdict-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.verdict-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.verdict-top strong {
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+
+.verdict-score {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+
+.verdict-desc {
+  margin: 4px 0 8px;
+  font-size: 0.8rem;
+  opacity: 0.92;
+}
+
+.score-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.score-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.verdict-ok .score-fill { background: var(--success); }
+.verdict-warn .score-fill { background: var(--warn); }
+.verdict-danger .score-fill { background: var(--danger); }
+
+.danger-gate {
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  border: 1px dashed rgba(248, 113, 113, 0.65);
+}
+
+.strength-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.strength-weak { background: var(--danger-bg); color: #fecaca; }
+.strength-mid { background: var(--warn-bg); color: #fde68a; }
+.strength-strong { background: var(--success-bg); color: #86efac; }
+
+/* Tema claro (útil bajo sol directo en el celular) */
+[data-theme="light"] {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #e2e8f0;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --success-bg: rgba(22, 163, 74, 0.12);
+  --warn-bg: rgba(217, 119, 6, 0.14);
+  --danger-bg: rgba(220, 38, 38, 0.12);
+}
+
+[data-theme="light"] body {
+  background: linear-gradient(180deg, #e0f2fe 0%, var(--bg) 35%);
+}
+
+[data-theme="light"] .badge-ok { color: #15803d; }
+[data-theme="light"] .badge-warn { color: #b45309; }
+[data-theme="light"] .badge-danger { color: #b91c1c; }
+[data-theme="light"] .badge-info { color: #0369a1; }
+[data-theme="light"] .verdict-ok { color: #14532d; }
+[data-theme="light"] .verdict-warn { color: #78350f; }
+[data-theme="light"] .verdict-danger { color: #7f1d1d; }
+[data-theme="light"] .verdict-score { background: rgba(15, 23, 42, 0.1); }
+[data-theme="light"] .warnings-list { color: #78350f; }
+[data-theme="light"] .raw-box { background: #f8fafc; color: #0f172a; }
+[data-theme="light"] .feedback { color: #15803d; }
+[data-theme="light"] .footer-note a { color: #0284c7; }
+[data-theme="light"] .strength-weak { color: #b91c1c; }
+[data-theme="light"] .strength-mid { color: #b45309; }
+[data-theme="light"] .strength-strong { color: #15803d; }
+

@@ -10,6 +10,37 @@
     "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
     "cutt.ly", "rebrand.ly", "shorturl.at", "rb.gy", "lnkd.in", "t.ly",
   ]);
+  const RISKY_TLDS = new Set([
+    "zip", "mov", "xyz", "top", "click", "tk", "ml", "gq", "cf", "work", "loan", "kim", "men",
+  ]);
+  const PHISHING_KEYWORDS = [
+    "login", "signin", "verify", "account", "secure", "update", "bank", "paypal", "wallet", "auth", "confirm", "soporte",
+  ];
+  const TRACKING_PARAMS = new Set([
+    "fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid", "si", "yclid", "ref", "ref_src",
+  ]);
+  const TYPE_ICONS = {
+    wifi: "📶", dpp: "📡", url: "🌐", otpauth: "🔐", mailto: "✉️",
+    tel: "📞", sms: "💬", geo: "📍", contact: "👤", payment: "💳",
+    dangerous_scheme: "⛔", text: "📝", empty: "⬜", wifi_invalid: "⚠️",
+  };
+  const VERDICT_META = {
+    ok: {
+      label: "Seguro para continuar",
+      desc: "No se detectaron señales de riesgo. Aun así, verifica que el destino coincida con lo que esperabas.",
+      svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    },
+    warn: {
+      label: "Precaución: revisa antes de continuar",
+      desc: "Hay detalles que requieren tu atención (enlace acortado, sin cifrado o acción con coste).",
+      svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    },
+    danger: {
+      label: "No recomendado continuar",
+      desc: "Se detectaron señales de alto riesgo (posible phishing, protocolo peligroso o dato muy sensible).",
+      svg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>',
+    },
+  };
   const SECURITY_LABELS = {
     OPEN: "Abierta (sin contraseña)",
     WEP: "WEP (Insegura)",
@@ -17,6 +48,43 @@
     WPA3_SAE: "WPA3 (SAE)",
     WPA_EAP: "Empresarial (WPA-Enterprise)",
   };
+
+  function evaluatePasswordStrength(pw) {
+    if (!pw) return null;
+    const common = /^(12345678|123456789|password|qwerty123|admin123|00000000|11111111)$/i;
+    let score = 0;
+    if (pw.length >= 8) score++;
+    if (pw.length >= 12) score++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+    if (/\d/.test(pw)) score++;
+    if (/[^a-zA-Z0-9]/.test(pw)) score++;
+    if (common.test(pw) || pw.length < 8) return { label: "Débil", cls: "strength-weak", weak: true };
+    if (score <= 2) return { label: "Débil", cls: "strength-weak", weak: true };
+    if (score === 3) return { label: "Media", cls: "strength-mid", weak: false };
+    return { label: score >= 5 ? "Muy fuerte" : "Fuerte", cls: "strength-strong", weak: false };
+  }
+
+  function cleanTrackingUrl(urlObj) {
+    const clean = new URL(urlObj.href);
+    let removed = 0;
+    for (const key of Array.from(clean.searchParams.keys())) {
+      const low = key.toLowerCase();
+      if (low.startsWith("utm_") || TRACKING_PARAMS.has(low)) {
+        clean.searchParams.delete(key);
+        removed++;
+      }
+    }
+    return { cleanHref: clean.href, removed };
+  }
+
+  function computeSafetyScore(info) {
+    let base = info.risk === "ok" ? 95 : info.risk === "warn" ? 58 : 18;
+    const wCount = (info.warnings || []).length;
+    if (info.risk === "ok") base = Math.max(80, base - wCount * 5);
+    else if (info.risk === "warn") base = Math.max(35, base - Math.max(0, wCount - 1) * 8);
+    else base = Math.max(5, base - Math.max(0, wCount - 1) * 5);
+    return base;
+  }
 
   function safeDisplay(str) {
     return String(str || "").replace(BIDI_RE, (ch) => {
@@ -247,7 +315,18 @@
         { key: "Tipo de seguridad", value: SECURITY_LABELS[security] || security },
       ];
       if (security !== "OPEN" && security !== "WPA_EAP" && password !== null) {
-        fieldsOut.push({ key: "Contraseña", value: password, masked: true, mono: true, copyValue: password });
+        const strength = evaluatePasswordStrength(password);
+        if (strength && strength.weak && risk === "ok") {
+          warnings.push("La contraseña Wi-Fi parece corta o fácil de adivinar.");
+        }
+        fieldsOut.push({
+          key: "Contraseña",
+          value: password,
+          masked: true,
+          mono: true,
+          copyValue: password,
+          badge: strength ? { text: `Fortaleza: ${strength.label}`, cls: strength.cls } : null,
+        });
       }
 
       const actions = [];
@@ -297,6 +376,27 @@
       };
     }
 
+    // 2.5) Esquemas potencialmente peligrosos (javascript:, data:, intent:, file:, vbscript:)
+    if (/^(?:javascript|data|vbscript|file|intent):/i.test(trimmed)) {
+      const scheme = trimmed.split(":")[0].toLowerCase();
+      return {
+        type: "dangerous_scheme",
+        typeLabel: "Esquema peligroso",
+        risk: "danger",
+        riskLabel: `Protocolo ${scheme}:`,
+        title: `Contenido con esquema bloqueado (${scheme}:)`,
+        summary: "Este QR intenta invocar código ejecutable, datos incrustados o un acceso local peligroso.",
+        fields: [{ key: "Esquema detectado", value: `${scheme}:`, mono: true }],
+        warnings: [
+          `El protocolo «${scheme}:» se utiliza con frecuencia para ataques XSS, descargas ocultas o apertura forzada de apps.`,
+          "No se ha ejecutado nada y se recomienda descartar este código QR.",
+        ],
+        actions: [{ label: "Copiar texto para análisis", kind: "copy", value: trimmed }],
+        rawSafe: safeDisplay(trimmed.slice(0, 260)),
+        historySummary: `Bloqueado (${scheme}:)`,
+      };
+    }
+
     // 3) Enlace web (HTTP / HTTPS)
     if (/^https?:\/\//i.test(trimmed)) {
       let url;
@@ -311,6 +411,14 @@
         const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[");
         const isShortener = SHORTENERS.has(host);
         const isPunycode = host.includes("xn--");
+        const tld = host.includes(".") ? host.split(".").pop() : "";
+        const isRiskyTld = RISKY_TLDS.has(tld);
+        const hasAtAuth = Boolean(url.username || url.password) || trimmed.includes("@");
+        const subdomainCount = host.split(".").length - 2;
+        const hasNonStdPort = Boolean(url.port && url.port !== "80" && url.port !== "443");
+        const hasPhishWord = PHISHING_KEYWORDS.some((kw) => host.includes(kw));
+        const { cleanHref, removed: trackingRemoved } = cleanTrackingUrl(url);
+
         const warnings = [];
         let risk = "ok";
         let riskLabel = "HTTPS";
@@ -320,15 +428,39 @@
           riskLabel = "HTTP sin cifrar";
           warnings.push("La conexión no usa HTTPS: evita introducir contraseñas o datos personales.");
         }
+        if (isShortener) {
+          if (risk === "ok") { risk = "warn"; riskLabel = "Enlace acortado"; }
+          warnings.push("El destino real está oculto detrás de un acortador. Verifica antes de abrirlo.");
+        }
+        if (isRiskyTld) {
+          if (risk === "ok") { risk = "warn"; riskLabel = `Dominio .${tld}`; }
+          warnings.push(`La extensión «.${tld}» suele usarse con frecuencia en campañas de phishing o spam.`);
+        }
+        if (subdomainCount >= 3) {
+          if (risk === "ok") { risk = "warn"; riskLabel = "Muchos subdominios"; }
+          warnings.push("El dominio tiene demasiados subdominios, técnica común para ocultar el sitio real.");
+        }
+        if (hasNonStdPort) {
+          if (risk === "ok") { risk = "warn"; riskLabel = `Puerto :${url.port}`; }
+          warnings.push(`Usa un puerto inusual (:${url.port}) en lugar del tráfico web estándar.`);
+        }
+        if (url.href.length > 180) {
+          warnings.push("URL muy larga (>180 caracteres): revisa los parámetros antes de abrirla.");
+        }
+        if (hasPhishWord && (isRiskyTld || subdomainCount >= 2 || !isHttps)) {
+          risk = "danger";
+          riskLabel = "Posible phishing";
+          warnings.push("El dominio combina palabras de acceso/banca con una estructura sospechosa.");
+        }
+        if (hasAtAuth) {
+          risk = "danger";
+          riskLabel = "Engaño con @";
+          warnings.push("La URL contiene «@», lo que puede disfrazar el dominio real al que te diriges.");
+        }
         if (isIp) {
           risk = "danger";
-          riskLabel = "Precaución: dirección IP";
+          riskLabel = "Dirección IP";
           warnings.push("El enlace apunta a una IP numérica en lugar de un dominio conocido (frecuente en phishing o servidores locales).");
-        }
-        if (isShortener) {
-          risk = "warn";
-          riskLabel = "Enlace acortado";
-          warnings.push("El destino real está oculto detrás de un acortador. Verifica antes de abrirlo.");
         }
         if (isPunycode) {
           risk = "danger";
@@ -341,6 +473,18 @@
           { key: "Protocolo", value: isHttps ? "HTTPS (cifrado)" : "HTTP (sin cifrar)" },
           { key: "Ruta y parámetros", value: (url.pathname || "/") + (url.search || ""), mono: true },
         ];
+        if (trackingRemoved > 0) {
+          fields.push({
+            key: `Enlace limpio (${trackingRemoved} rastreador${trackingRemoved > 1 ? "es" : ""} eliminado${trackingRemoved > 1 ? "s" : ""})`,
+            value: cleanHref,
+            mono: true,
+            copyValue: cleanHref,
+          });
+        }
+        const urlActions = [
+          { label: "Abrir enlace manualmente", kind: "link", href: trackingRemoved > 0 ? cleanHref : url.href },
+          { label: trackingRemoved > 0 ? "Copiar enlace limpio" : "Copiar enlace", kind: "copy", value: trackingRemoved > 0 ? cleanHref : url.href },
+        ];
         return {
           type: "url",
           typeLabel: "Enlace web",
@@ -350,10 +494,7 @@
           summary: "Acción detrás del QR: abrir esta dirección en tu navegador. No se ha abierto automáticamente.",
           fields,
           warnings,
-          actions: [
-            { label: "Abrir enlace manualmente", kind: "link", href: url.href },
-            { label: "Copiar enlace", kind: "copy", value: url.href },
-          ],
+          actions: urlActions,
           rawSafe: url.href,
           historySummary: `Enlace: ${url.hostname}`,
         };
@@ -930,6 +1071,14 @@
     btnDlCard: document.getElementById("btn-dl-card"),
 
     inspectCard: document.getElementById("inspect-card"),
+    inspectVerdict: document.getElementById("inspect-verdict"),
+    verdictIcon: document.getElementById("verdict-icon"),
+    verdictLabel: document.getElementById("verdict-label"),
+    verdictScore: document.getElementById("verdict-score"),
+    verdictDesc: document.getElementById("verdict-desc"),
+    verdictBar: document.getElementById("verdict-bar"),
+    inspectDangerGate: document.getElementById("inspect-danger-gate"),
+    chkAcceptRisk: document.getElementById("chk-accept-risk"),
     inspectType: document.getElementById("inspect-type"),
     inspectRisk: document.getElementById("inspect-risk"),
     inspectTitle: document.getElementById("inspect-title"),
@@ -941,8 +1090,13 @@
     btnCloseInspect: document.getElementById("btn-close-inspect"),
     feedback: document.getElementById("feedback"),
 
+    btnTorch: document.getElementById("btn-torch-toggle"),
+    btnSound: document.getElementById("btn-sound-toggle"),
+    btnTheme: document.getElementById("btn-theme-toggle"),
+
     historyEmpty: document.getElementById("history-empty"),
     historyList: document.getElementById("history-list"),
+    btnExportHistory: document.getElementById("btn-export-history"),
     btnClearHistory: document.getElementById("btn-clear-history"),
 
     workCanvas: document.getElementById("work-canvas"),
@@ -953,6 +1107,9 @@
     activeTab: "scan",
     stream: null,
     running: false,
+    torchOn: false,
+    soundOn: true,
+    theme: "dark",
     selectedDeviceId: "",
     scanTimer: null,
     diagTimer: null,
@@ -960,6 +1117,73 @@
     lastGenCreds: null,
     history: [],
   };
+
+  function playDetectFeedback(risk) {
+    try {
+      if (navigator.vibrate) {
+        navigator.vibrate(risk === "danger" ? [90, 60, 90] : risk === "warn" ? [70] : [35]);
+      }
+    } catch { /* ignore */ }
+    if (!state.soundOn) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = risk === "danger" ? "sawtooth" : "sine";
+      osc.frequency.value = risk === "danger" ? 310 : risk === "warn" ? 520 : 780;
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.17);
+      setTimeout(() => void ctx.close(), 250);
+    } catch { /* ignore */ }
+  }
+
+  function exportHistoryCsv() {
+    if (!state.history.length) return;
+    const esc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+    const rows = [["Hora", "Tipo", "Veredicto", "Puntaje", "Resumen"].map(esc).join(",")];
+    for (const it of state.history) {
+      rows.push([it.time, it.typeLabel, it.verdictLabel, `${it.score}/100`, it.label].map(esc).join(","));
+    }
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    downloadUrl(url, "historial-inspector-qr.csv");
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showFeedback("Historial exportado a CSV (sin contraseñas).");
+  }
+
+  async function shareSafeSummary(info, score) {
+    const meta = VERDICT_META[info.risk] || VERDICT_META.ok;
+    const text = `Inspector QR Seguro\nTipo: ${info.typeLabel}\nVeredicto: ${meta.label} (${score}/100)\nDetalle: ${info.title}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Inspector QR Seguro", text });
+        showFeedback("Resumen seguro compartido.");
+        return;
+      } catch { /* user cancelled or unsupported */ }
+    }
+    await copyText(text, "Resumen seguro");
+  }
+
+  async function toggleTorch() {
+    if (!state.stream) return;
+    const track = state.stream.getVideoTracks()[0];
+    if (!track || !track.applyConstraints) return;
+    try {
+      state.torchOn = !state.torchOn;
+      await track.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+      els.btnTorch.setAttribute("aria-pressed", String(state.torchOn));
+      els.btnTorch.textContent = state.torchOn ? "🔦 Linterna: ON" : "🔦 Linterna";
+    } catch {
+      state.torchOn = false;
+      els.btnTorch.hidden = true;
+    }
+  }
 
   function showFeedback(msg) {
     els.feedback.textContent = msg;
@@ -1032,14 +1256,16 @@
   function renderHistory() {
     els.historyList.textContent = "";
     els.historyEmpty.hidden = state.history.length > 0;
+    els.btnExportHistory.hidden = state.history.length === 0;
     for (const item of state.history) {
       const li = document.createElement("li");
       li.className = "history-item";
       const label = document.createElement("span");
-      label.textContent = item.label;
+      const icon = item.risk === "danger" ? "⛔" : item.risk === "warn" ? "⚠️" : "✅";
+      label.textContent = `${icon} ${item.label}`;
       const badge = document.createElement("span");
       badge.className = `badge ${item.risk === "danger" ? "badge-danger" : item.risk === "warn" ? "badge-warn" : "badge-ok"}`;
-      badge.textContent = item.typeLabel;
+      badge.textContent = `${item.score}/100`;
       li.appendChild(label);
       li.appendChild(badge);
       els.historyList.appendChild(li);
@@ -1048,11 +1274,23 @@
 
   function renderInspection(rawText) {
     const info = inspectQrPayload(rawText);
+    const score = computeSafetyScore(info);
+    const verdict = VERDICT_META[info.risk] || VERDICT_META.ok;
+    const typeIcon = TYPE_ICONS[info.type] || "🔎";
+
     state.pausedForInspect = true;
     stopLoops();
+    playDetectFeedback(info.risk);
 
     els.inspectCard.className = `card inspect-card risk-${info.risk}`;
-    els.inspectType.textContent = info.typeLabel;
+    els.inspectVerdict.className = `verdict-banner verdict-${info.risk}`;
+    els.verdictIcon.innerHTML = verdict.svg;
+    els.verdictLabel.textContent = verdict.label;
+    els.verdictScore.textContent = `${score}/100`;
+    els.verdictDesc.textContent = verdict.desc;
+    els.verdictBar.style.width = `${score}%`;
+
+    els.inspectType.textContent = `${typeIcon} ${info.typeLabel}`;
     els.inspectRisk.textContent = info.riskLabel;
     els.inspectRisk.className = `badge ${info.risk === "danger" ? "badge-danger" : info.risk === "warn" ? "badge-warn" : "badge-ok"}`;
     els.inspectTitle.textContent = info.title;
@@ -1068,6 +1306,12 @@
       const key = document.createElement("span");
       key.className = "kv-key";
       key.textContent = field.key;
+      if (field.badge) {
+        const pill = document.createElement("span");
+        pill.className = `strength-pill ${field.badge.cls}`;
+        pill.textContent = field.badge.text;
+        key.appendChild(pill);
+      }
       top.appendChild(key);
 
       const val = document.createElement("div");
@@ -1115,8 +1359,8 @@
     }
 
     els.inspectActions.textContent = "";
-    for (const act of info.actions) {
-      if (act.hidden) continue;
+    const visibleActions = (info.actions || []).filter((a) => !a.hidden);
+    for (const act of visibleActions) {
       if (act.kind === "link") {
         const a = document.createElement("a");
         a.className = "btn btn-primary";
@@ -1139,7 +1383,7 @@
             const url = URL.createObjectURL(blob);
             downloadUrl(url, `conectar-${act.creds.ssid.replace(/[^a-zA-Z0-9_-]+/g, "_") || "wifi"}.bat`);
             setTimeout(() => URL.revokeObjectURL(url), 2000);
-            showFeedback("Archivo .bat descargado.");
+            showFeedback("Archivo .bat descargado (autodestructivo tras conectar).");
           } else if (act.kind === "card") {
             const url = renderPrintableCard(els.cardCanvas, act.creds, true);
             downloadUrl(url, `tarjeta-wifi-${act.creds.ssid.replace(/[^a-zA-Z0-9_-]+/g, "_") || "red"}.png`);
@@ -1150,8 +1394,30 @@
       }
     }
 
+    // Botón compartir resumen seguro (sin contraseñas ni secretos)
+    const shareBtn = document.createElement("button");
+    shareBtn.type = "button";
+    shareBtn.className = "btn btn-secondary";
+    shareBtn.textContent = "Compartir resumen";
+    shareBtn.addEventListener("click", () => void shareSafeSummary(info, score));
+    els.inspectActions.appendChild(shareBtn);
+
+    // Bloqueo de confirmación explícita para QRs de riesgo alto
+    const needsGate = info.risk === "danger" && visibleActions.length > 0;
+    els.chkAcceptRisk.checked = false;
+    els.inspectDangerGate.hidden = !needsGate;
+    els.inspectActions.hidden = needsGate;
+
     if (info.historySummary) {
-      state.history.unshift({ label: info.historySummary, typeLabel: info.typeLabel, risk: info.risk });
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      state.history.unshift({
+        time: now,
+        label: info.historySummary,
+        typeLabel: info.typeLabel,
+        verdictLabel: verdict.label,
+        score,
+        risk: info.risk,
+      });
       if (state.history.length > 15) state.history.pop();
       renderHistory();
     }
@@ -1173,6 +1439,10 @@
     }
     els.video.srcObject = null;
     state.running = false;
+    state.torchOn = false;
+    els.btnTorch.hidden = true;
+    els.btnTorch.setAttribute("aria-pressed", "false");
+    els.btnTorch.textContent = "🔦 Linterna";
     els.cameraToggle.textContent = "Iniciar cámara";
     els.captureDeep.disabled = true;
     els.cameraPill.textContent = "Cámara en pausa";
@@ -1267,6 +1537,9 @@
     els.video.srcObject = state.stream;
     try { await els.video.play(); } catch { /* async autoplay */ }
     state.running = true;
+    const track = state.stream.getVideoTracks()[0];
+    const caps = track && track.getCapabilities ? track.getCapabilities() : null;
+    els.btnTorch.hidden = !(caps && caps.torch);
     els.cameraToggle.textContent = "Pausar cámara";
     els.captureDeep.disabled = false;
     els.cameraPill.textContent = "Apunta hacia cualquier código QR";
@@ -1318,6 +1591,22 @@
       if (state.running) stopCamera();
       else { state.pausedForInspect = false; void startCamera(state.selectedDeviceId); }
     });
+    els.btnTorch.addEventListener("click", () => void toggleTorch());
+    els.btnSound.addEventListener("click", () => {
+      state.soundOn = !state.soundOn;
+      els.btnSound.setAttribute("aria-pressed", String(state.soundOn));
+      els.btnSound.textContent = state.soundOn ? "🔊" : "🔇";
+    });
+    els.btnTheme.addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      els.btnTheme.setAttribute("aria-pressed", String(state.theme === "light"));
+      els.btnTheme.textContent = state.theme === "light" ? "🌙" : "☀️";
+    });
+    els.chkAcceptRisk.addEventListener("change", () => {
+      els.inspectActions.hidden = !els.chkAcceptRisk.checked;
+    });
+    els.btnExportHistory.addEventListener("click", exportHistoryCsv);
     els.captureDeep.addEventListener("click", () => {
       if (!state.running || els.video.readyState < 2) return;
       const hit = decodeFrameWithJsQr(els.video, els.workCanvas, { ...getFilters(), deep: true });
@@ -1364,8 +1653,8 @@
     });
 
     els.btnInspectManual.addEventListener("click", () => renderInspection(els.manualInput.value));
-    els.btnDemoWifi.addEventListener("click", () => renderInspection("WIFI:T:SAE;S:Café ’ iPhone;P:ClaveDemo2026;;"));
-    els.btnDemoUrl.addEventListener("click", () => renderInspection("https://bit.ly/ejemplo-qr-seguro"));
+    els.btnDemoWifi.addEventListener("click", () => renderInspection("WIFI:T:SAE;S:Café ’ iPhone;P:ClaveDemo2026!;;"));
+    els.btnDemoUrl.addEventListener("click", () => renderInspection("https://bit.ly/ejemplo-qr-seguro?utm_source=qr&fbclid=123"));
 
     els.genSecurity.addEventListener("change", () => {
       const open = els.genSecurity.value === "OPEN";
@@ -1420,11 +1709,16 @@
 
   // Verificar que el motor jsQR local cargó correctamente
   if (typeof window.jsQR === "function") {
-    els.engineBadge.textContent = "jsQR listo (sin BarcodeDetector)";
+    els.engineBadge.textContent = "jsQR listo";
     els.engineBadge.className = "badge badge-ok";
   } else {
     els.engineBadge.textContent = "Error al cargar jsQR";
     els.engineBadge.className = "badge badge-danger";
+  }
+
+  // Registrar Service Worker para uso 100% offline tras la primera visita
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("./sw.js").catch(() => { /* ignore */ });
   }
 
   bindEvents();
