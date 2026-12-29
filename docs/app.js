@@ -1,4 +1,4 @@
-/* Inspector QR Seguro — 100% client-side mobile-first QR Security Inspector.
+/* Inspector y Generador de QRs — 100% client-side mobile-first QR Security Inspector.
  * Universal decoding via bundled jsQR (zero BarcodeDetector required).
  * Strict DOM safety: never uses innerHTML with untrusted data.
  */
@@ -1101,6 +1101,8 @@
     verdictScore: document.getElementById("verdict-score"),
     verdictDesc: document.getElementById("verdict-desc"),
     verdictBar: document.getElementById("verdict-bar"),
+    btnSpeakVerdict: document.getElementById("btn-speak-verdict"),
+    inspectTip: document.getElementById("inspect-tip"),
     inspectDangerGate: document.getElementById("inspect-danger-gate"),
     chkAcceptRisk: document.getElementById("chk-accept-risk"),
     inspectType: document.getElementById("inspect-type"),
@@ -1183,10 +1185,10 @@
 
   async function shareSafeSummary(info, score) {
     const meta = VERDICT_META[info.risk] || VERDICT_META.ok;
-    const text = `Inspector QR Seguro\nTipo: ${info.typeLabel}\nVeredicto: ${meta.label} (${score}/100)\nDetalle: ${info.title}`;
+    const text = `Inspector y Generador de QRs\nTipo: ${info.typeLabel}\nVeredicto: ${meta.label} (${score}/100)\nDetalle: ${info.title}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Inspector QR Seguro", text });
+        await navigator.share({ title: "Inspector y Generador de QRs", text });
         showFeedback("Resumen seguro compartido.");
         return;
       } catch { /* user cancelled or unsupported */ }
@@ -1296,6 +1298,40 @@
     }
   }
 
+  const SECURITY_TIPS = {
+    wifi: "Consejo de ciberseguridad: en redes públicas o abiertas, evita iniciar sesión en bancos o correos sin VPN.",
+    url: "Consejo de ciberseguridad: revisa siempre el dominio exacto antes de escribir contraseñas (cuidado con letras parecidas o acortadores).",
+    otpauth: "Consejo de ciberseguridad: un QR 2FA equivale a la llave maestra de tu cuenta; guárdalo solo en tu app autenticadora y nunca lo reenvíes.",
+    payment: "Consejo de ciberseguridad: antes de pagar por QR, confirma el nombre del comercio y el monto en tu pantalla.",
+    dangerous_scheme: "Consejo de ciberseguridad: un QR legítimo nunca necesita ejecutar scripts ni abrir rutas locales del sistema.",
+    tel: "Consejo de ciberseguridad: comprueba el prefijo antes de llamar para evitar números de tarificación especial.",
+    sms: "Consejo de ciberseguridad: desconfía de QRs que piden enviar un SMS para «verificar premios» o suscripciones.",
+  };
+
+  function speakVerdict(info, score) {
+    if (!("speechSynthesis" in window)) {
+      showFeedback("Tu navegador no soporta lectura en voz alta.");
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const meta = VERDICT_META[info.risk] || VERDICT_META.ok;
+      const parts = [
+        `${meta.label}. Puntuación ${score} de 100.`,
+        `Tipo: ${info.typeLabel}. ${info.title}.`,
+      ];
+      if (info.warnings && info.warnings.length) {
+        parts.push(`Atención: ${info.warnings[0]}`);
+      }
+      const utter = new SpeechSynthesisUtterance(parts.join(" "));
+      utter.lang = "es-ES";
+      utter.rate = 1;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      showFeedback("No se pudo iniciar la lectura en voz alta.");
+    }
+  }
+
   function renderInspection(rawText) {
     const info = inspectQrPayload(rawText);
     const score = computeSafetyScore(info);
@@ -1303,6 +1339,7 @@
     const typeIcon = TYPE_ICONS[info.type] || "🔎";
 
     state.pausedForInspect = true;
+    state.lastInspect = { info, score };
     stopLoops();
     playDetectFeedback(info.risk);
 
@@ -1313,6 +1350,14 @@
     els.verdictScore.textContent = `${score}/100`;
     els.verdictDesc.textContent = verdict.desc;
     els.verdictBar.style.width = `${score}%`;
+
+    const tip = SECURITY_TIPS[info.type];
+    if (tip) {
+      els.inspectTip.textContent = `💡 ${tip}`;
+      els.inspectTip.hidden = false;
+    } else {
+      els.inspectTip.hidden = true;
+    }
 
     els.inspectType.textContent = `${typeIcon} ${info.typeLabel}`;
     els.inspectRisk.textContent = info.riskLabel;
@@ -1630,6 +1675,9 @@
     els.chkAcceptRisk.addEventListener("change", () => {
       els.inspectActions.hidden = !els.chkAcceptRisk.checked;
     });
+    els.btnSpeakVerdict.addEventListener("click", () => {
+      if (state.lastInspect) speakVerdict(state.lastInspect.info, state.lastInspect.score);
+    });
     els.btnExportHistory.addEventListener("click", exportHistoryCsv);
     els.captureDeep.addEventListener("click", () => {
       if (!state.running || els.video.readyState < 2) return;
@@ -1694,7 +1742,7 @@
       ctx.textAlign = "center";
       ctx.fillText(meta.header || "Escanea el código QR", 340, 74);
       ctx.font = "500 19px system-ui, -apple-system, sans-serif";
-      ctx.fillText(meta.subHeader || "Inspector QR Seguro", 340, 108);
+      ctx.fillText(meta.subHeader || "Inspector y Generador de QRs", 340, 108);
 
       const qrCanvas = document.createElement("canvas");
       renderQrCanvas(qrCanvas, meta.payload, false);
@@ -1709,7 +1757,7 @@
 
       ctx.fillStyle = "#64748b";
       ctx.font = "400 17px system-ui, -apple-system, sans-serif";
-      ctx.fillText("Generado localmente · Inspector QR Seguro", 340, 818);
+      ctx.fillText("Generado localmente · Inspector y Generador de QRs", 340, 818);
       return canvas.toDataURL("image/png");
     }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "inspector-qr-seguro-v2";
+const CACHE_NAME = "inspector-generador-qrs-v3";
 const ASSETS = [
   "./",
   "./index.html",

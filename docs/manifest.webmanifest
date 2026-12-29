@@ -1,7 +1,7 @@
 {
-  "name": "Inspector QR Seguro",
-  "short_name": "QR Seguro",
-  "description": "Lee e inspecciona cualquier código QR (Wi-Fi, enlaces, contactos, 2FA) antes de realizar ninguna acción. 100% en tu celular.",
+  "name": "Inspector y Generador de QRs",
+  "short_name": "Inspector QRs",
+  "description": "Inspecciona la seguridad de cualquier código QR antes de actuar y genera QRs (Wi-Fi, Mercado Pago, Google Maps, WhatsApp y más). 100% en tu celular.",
   "lang": "es",
   "start_url": "./",
   "display": "standalone",

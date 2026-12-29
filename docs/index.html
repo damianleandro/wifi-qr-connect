@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0284c7">
-  <title>Inspector QR Seguro</title>
+  <title>Inspector y Generador de QRs</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
@@ -15,8 +15,8 @@
       <div class="brand">
         <img src="./icon.svg" alt="" class="brand-logo" width="44" height="44">
         <div>
-          <h1>Inspector QR Seguro</h1>
-          <p class="subtitle">Lee qué hay detrás de un QR antes de abrir o conectar</p>
+          <h1>Inspector y Generador de QRs</h1>
+          <p class="subtitle">Revisa qué hay detrás de un QR antes de actuar o crea los tuyos</p>
         </div>
       </div>
       <div class="header-tools">
@@ -272,12 +272,17 @@
         <div class="verdict-body">
           <div class="verdict-top">
             <strong id="verdict-label">Seguro para continuar</strong>
-            <span id="verdict-score" class="verdict-score">100/100</span>
+            <div class="badges-row">
+              <button id="btn-speak-verdict" type="button" class="btn btn-link" title="Escuchar veredicto en voz alta">🗣️ Escuchar</button>
+              <span id="verdict-score" class="verdict-score">100/100</span>
+            </div>
           </div>
           <p id="verdict-desc" class="verdict-desc"></p>
           <div class="score-track" aria-hidden="true"><div id="verdict-bar" class="score-fill"></div></div>
         </div>
       </div>
+
+      <p id="inspect-tip" class="kv-box muted" hidden></p>
 
       <div class="inspect-head">
         <div class="badges-row">
