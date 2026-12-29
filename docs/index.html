@@ -125,33 +125,130 @@
       </div>
     </section>
 
-    <!-- PANEL 3: GENERAR QR WI-FI -->
+    <!-- PANEL 3: GENERAR QR MULTIPROPÓSITO -->
     <section id="panel-generate" role="tabpanel" aria-labelledby="tab-generate" class="card" hidden>
-      <h2>Generar QR Wi-Fi y tarjeta imprimible</h2>
-      <p class="muted">Crea un QR estándar escaneable desde Android, iPhone y esta misma página.</p>
+      <h2>Generador de códigos QR y tarjetas imprimibles</h2>
+      <p class="muted">Crea QRs listos para imprimir o compartir: Wi-Fi, Mercado Pago, reseñas en Google Maps, WhatsApp, contactos y más.</p>
 
       <form id="gen-form" class="kv-list" novalidate>
         <div>
-          <label for="gen-ssid" class="kv-key" style="display:block; margin-bottom:4px;">Nombre de red (SSID)</label>
-          <input id="gen-ssid" type="text" required maxlength="64" placeholder="Ej. MiCasa_5G" autocomplete="off">
-        </div>
-        <div>
-          <label for="gen-security" class="kv-key" style="display:block; margin-bottom:4px;">Seguridad</label>
-          <select id="gen-security">
-            <option value="WPA_PSK" selected>WPA / WPA2 (Estándar)</option>
-            <option value="WPA3_SAE">WPA3 (SAE)</option>
-            <option value="WEP">WEP</option>
-            <option value="OPEN">Abierta (sin contraseña)</option>
+          <label for="gen-type" class="kv-key" style="display:block; margin-bottom:4px;">Tipo de código QR</label>
+          <select id="gen-type">
+            <option value="wifi" selected>📶 Red Wi-Fi</option>
+            <option value="mercadopago">💳 Mercado Pago / Link de pago</option>
+            <option value="google_review">⭐ Reseña en Google Maps</option>
+            <option value="whatsapp">💬 Chat de WhatsApp</option>
+            <option value="url">🌐 Enlace web (URL)</option>
+            <option value="contact">👤 Tarjeta de contacto (vCard)</option>
+            <option value="text">📝 Texto libre</option>
           </select>
         </div>
-        <div id="gen-pw-wrap">
-          <label for="gen-password" class="kv-key" style="display:block; margin-bottom:4px;">Contraseña</label>
-          <input id="gen-password" type="password" placeholder="Mínimo 8 caracteres para WPA/WPA2" autocomplete="new-password">
+
+        <!-- Campos: Wi-Fi -->
+        <div id="gen-fields-wifi" class="kv-list">
+          <div>
+            <label for="gen-ssid" class="kv-key" style="display:block; margin-bottom:4px;">Nombre de red (SSID)</label>
+            <input id="gen-ssid" type="text" maxlength="64" placeholder="Ej. MiCasa_5G" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-security" class="kv-key" style="display:block; margin-bottom:4px;">Seguridad</label>
+            <select id="gen-security">
+              <option value="WPA_PSK" selected>WPA / WPA2 (Estándar)</option>
+              <option value="WPA3_SAE">WPA3 (SAE)</option>
+              <option value="WEP">WEP</option>
+              <option value="OPEN">Abierta (sin contraseña)</option>
+            </select>
+          </div>
+          <div id="gen-pw-wrap">
+            <label for="gen-password" class="kv-key" style="display:block; margin-bottom:4px;">Contraseña</label>
+            <input id="gen-password" type="password" placeholder="Mínimo 8 caracteres para WPA/WPA2" autocomplete="new-password">
+          </div>
+          <div class="controls-row">
+            <label class="checkbox-inline"><input id="gen-hidden" type="checkbox"> Red oculta</label>
+            <label class="checkbox-inline"><input id="gen-card-pw" type="checkbox" checked> Mostrar clave en tarjeta</label>
+          </div>
         </div>
+
+        <!-- Campos: Mercado Pago -->
+        <div id="gen-fields-mercadopago" class="kv-list" hidden>
+          <div>
+            <label for="gen-mp-link" class="kv-key" style="display:block; margin-bottom:4px;">Link de pago de Mercado Pago (o usuario de link.mercadopago)</label>
+            <input id="gen-mp-link" type="text" placeholder="Ej. https://mpago.la/2xAbC3d o https://link.mercadopago.com.ar/tutienda" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-mp-title" class="kv-key" style="display:block; margin-bottom:4px;">Nombre del comercio / concepto (opcional, para tarjeta)</label>
+            <input id="gen-mp-title" type="text" maxlength="50" placeholder="Ej. Cafetería Central — Escanea para pagar" autocomplete="off">
+          </div>
+          <p class="muted">Tip: En la app de Mercado Pago ve a «Link de pago» o «Cobrar con link», copia el enlace y pégalo aquí.</p>
+        </div>
+
+        <!-- Campos: Reseña Google Maps -->
+        <div id="gen-fields-google_review" class="kv-list" hidden>
+          <div>
+            <label for="gen-gmaps-input" class="kv-key" style="display:block; margin-bottom:4px;">Enlace de reseña de Google o Place ID</label>
+            <input id="gen-gmaps-input" type="text" placeholder="Ej. https://g.page/r/.../review o ChIJN1t_tDeuEmsRUsoyG83frY4" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-gmaps-name" class="kv-key" style="display:block; margin-bottom:4px;">Nombre de tu negocio (opcional, para tarjeta)</label>
+            <input id="gen-gmaps-name" type="text" maxlength="50" placeholder="Ej. Peluquería Luna" autocomplete="off">
+          </div>
+          <p class="muted">Puedes pegar tu enlace de «Solicitar reseñas» de Perfil de Empresa en Google, o directamente tu Place ID.</p>
+        </div>
+
+        <!-- Campos: WhatsApp -->
+        <div id="gen-fields-whatsapp" class="kv-list" hidden>
+          <div>
+            <label for="gen-wa-phone" class="kv-key" style="display:block; margin-bottom:4px;">Teléfono con código de país (sin + ni espacios)</label>
+            <input id="gen-wa-phone" type="text" placeholder="Ej. 34600111222 o 5491122334455" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-wa-msg" class="kv-key" style="display:block; margin-bottom:4px;">Mensaje inicial (opcional)</label>
+            <input id="gen-wa-msg" type="text" maxlength="200" placeholder="Ej. Hola, quiero hacer una consulta" autocomplete="off">
+          </div>
+        </div>
+
+        <!-- Campos: Enlace web -->
+        <div id="gen-fields-url" class="kv-list" hidden>
+          <div>
+            <label for="gen-url-href" class="kv-key" style="display:block; margin-bottom:4px;">Dirección web (URL)</label>
+            <input id="gen-url-href" type="text" placeholder="https://tu-sitio.com" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-url-title" class="kv-key" style="display:block; margin-bottom:4px;">Título para tarjeta imprimible (opcional)</label>
+            <input id="gen-url-title" type="text" maxlength="50" placeholder="Ej. Ver nuestra carta digital" autocomplete="off">
+          </div>
+        </div>
+
+        <!-- Campos: Contacto (vCard) -->
+        <div id="gen-fields-contact" class="kv-list" hidden>
+          <div>
+            <label for="gen-vc-name" class="kv-key" style="display:block; margin-bottom:4px;">Nombre completo</label>
+            <input id="gen-vc-name" type="text" maxlength="60" placeholder="Ej. Ana García" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-vc-phone" class="kv-key" style="display:block; margin-bottom:4px;">Teléfono (opcional)</label>
+            <input id="gen-vc-phone" type="text" maxlength="30" placeholder="Ej. +34 600 111 222" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-vc-email" class="kv-key" style="display:block; margin-bottom:4px;">Correo electrónico (opcional)</label>
+            <input id="gen-vc-email" type="text" maxlength="80" placeholder="Ej. ana@ejemplo.com" autocomplete="off">
+          </div>
+          <div>
+            <label for="gen-vc-org" class="kv-key" style="display:block; margin-bottom:4px;">Empresa / puesto (opcional)</label>
+            <input id="gen-vc-org" type="text" maxlength="60" placeholder="Ej. Estudio Creativo" autocomplete="off">
+          </div>
+        </div>
+
+        <!-- Campos: Texto libre -->
+        <div id="gen-fields-text" class="kv-list" hidden>
+          <div>
+            <label for="gen-text-val" class="kv-key" style="display:block; margin-bottom:4px;">Texto del código QR</label>
+            <input id="gen-text-val" type="text" maxlength="300" placeholder="Escribe cualquier texto o código" autocomplete="off">
+          </div>
+        </div>
+
         <div class="controls-row">
-          <label class="checkbox-inline"><input id="gen-hidden" type="checkbox"> Red oculta</label>
-          <label class="checkbox-inline"><input id="gen-dark" type="checkbox"> Modo oscuro</label>
-          <label class="checkbox-inline"><input id="gen-card-pw" type="checkbox" checked> Mostrar clave en tarjeta</label>
+          <label class="checkbox-inline"><input id="gen-dark" type="checkbox"> QR en modo oscuro</label>
         </div>
         <p id="gen-error" class="alert-box" role="alert" hidden></p>
         <button type="submit" class="btn btn-primary">Generar código QR</button>
@@ -161,8 +258,9 @@
         <canvas id="gen-canvas" width="240" height="240"></canvas>
         <code id="gen-uri" class="raw-box" style="width:100%;"></code>
         <div class="controls-row" style="width:100%;">
-          <a id="btn-dl-qr" class="btn btn-primary" download="wifi-qr.png" href="#">Descargar QR (PNG)</a>
+          <a id="btn-dl-qr" class="btn btn-primary" download="qr-code.png" href="#">Descargar QR (PNG)</a>
           <button id="btn-dl-card" type="button" class="btn btn-secondary">Tarjeta imprimible (PNG)</button>
+          <button id="btn-gen-inspect" type="button" class="btn btn-secondary">Inspeccionar este QR</button>
         </div>
       </div>
     </section>

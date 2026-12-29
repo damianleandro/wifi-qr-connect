@@ -1056,6 +1056,16 @@
     btnDemoUrl: document.getElementById("btn-demo-url"),
 
     genForm: document.getElementById("gen-form"),
+    genType: document.getElementById("gen-type"),
+    genFieldGroups: {
+      wifi: document.getElementById("gen-fields-wifi"),
+      mercadopago: document.getElementById("gen-fields-mercadopago"),
+      google_review: document.getElementById("gen-fields-google_review"),
+      whatsapp: document.getElementById("gen-fields-whatsapp"),
+      url: document.getElementById("gen-fields-url"),
+      contact: document.getElementById("gen-fields-contact"),
+      text: document.getElementById("gen-fields-text"),
+    },
     genSsid: document.getElementById("gen-ssid"),
     genSecurity: document.getElementById("gen-security"),
     genPwWrap: document.getElementById("gen-pw-wrap"),
@@ -1063,12 +1073,26 @@
     genHidden: document.getElementById("gen-hidden"),
     genDark: document.getElementById("gen-dark"),
     genCardPw: document.getElementById("gen-card-pw"),
+    genMpLink: document.getElementById("gen-mp-link"),
+    genMpTitle: document.getElementById("gen-mp-title"),
+    genGmapsInput: document.getElementById("gen-gmaps-input"),
+    genGmapsName: document.getElementById("gen-gmaps-name"),
+    genWaPhone: document.getElementById("gen-wa-phone"),
+    genWaMsg: document.getElementById("gen-wa-msg"),
+    genUrlHref: document.getElementById("gen-url-href"),
+    genUrlTitle: document.getElementById("gen-url-title"),
+    genVcName: document.getElementById("gen-vc-name"),
+    genVcPhone: document.getElementById("gen-vc-phone"),
+    genVcEmail: document.getElementById("gen-vc-email"),
+    genVcOrg: document.getElementById("gen-vc-org"),
+    genTextVal: document.getElementById("gen-text-val"),
     genError: document.getElementById("gen-error"),
     genResult: document.getElementById("gen-result"),
     genCanvas: document.getElementById("gen-canvas"),
     genUri: document.getElementById("gen-uri"),
     btnDlQr: document.getElementById("btn-dl-qr"),
     btnDlCard: document.getElementById("btn-dl-card"),
+    btnGenInspect: document.getElementById("btn-gen-inspect"),
 
     inspectCard: document.getElementById("inspect-card"),
     inspectVerdict: document.getElementById("inspect-verdict"),
@@ -1656,6 +1680,212 @@
     els.btnDemoWifi.addEventListener("click", () => renderInspection("WIFI:T:SAE;S:Café ’ iPhone;P:ClaveDemo2026!;;"));
     els.btnDemoUrl.addEventListener("click", () => renderInspection("https://bit.ly/ejemplo-qr-seguro?utm_source=qr&fbclid=123"));
 
+    function renderGenericPrintableCard(canvas, meta) {
+      canvas.width = 680;
+      canvas.height = 860;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, 680, 860);
+      ctx.fillStyle = meta.accent || "#0284c7";
+      ctx.fillRect(0, 0, 680, 128);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 34px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(meta.header || "Escanea el código QR", 340, 74);
+      ctx.font = "500 19px system-ui, -apple-system, sans-serif";
+      ctx.fillText(meta.subHeader || "Inspector QR Seguro", 340, 108);
+
+      const qrCanvas = document.createElement("canvas");
+      renderQrCanvas(qrCanvas, meta.payload, false);
+      ctx.drawImage(qrCanvas, 150, 175, 380, 380);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 30px system-ui, -apple-system, sans-serif";
+      ctx.fillText(String(meta.title || "").slice(0, 34), 340, 630);
+      ctx.fillStyle = "#475569";
+      ctx.font = "500 21px system-ui, -apple-system, sans-serif";
+      ctx.fillText(String(meta.subtitle || "").slice(0, 52), 340, 676);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "400 17px system-ui, -apple-system, sans-serif";
+      ctx.fillText("Generado localmente · Inspector QR Seguro", 340, 818);
+      return canvas.toDataURL("image/png");
+    }
+
+    function buildGeneratedQr() {
+      const kind = els.genType.value;
+      if (kind === "wifi") {
+        const creds = {
+          ssid: els.genSsid.value,
+          displaySsid: safeDisplay(els.genSsid.value),
+          security: els.genSecurity.value,
+          password: els.genSecurity.value === "OPEN" ? null : els.genPassword.value,
+          hidden: els.genHidden.checked,
+        };
+        const payload = serializeWifiUri(creds);
+        const slug = creds.ssid.replace(/[^a-zA-Z0-9_-]+/g, "_") || "red";
+        return { kind, payload, filename: `wifi-qr-${slug}.png`, cardFilename: `tarjeta-wifi-${slug}.png`, wifiCreds: creds };
+      }
+
+      if (kind === "mercadopago") {
+        let raw = (els.genMpLink.value || "").trim();
+        if (!raw) throw new Error("Ingresa tu link de pago de Mercado Pago o tu usuario.");
+        if (!/^https?:\/\//i.test(raw)) {
+          if (raw.includes(".")) raw = `https://${raw}`;
+          else raw = `https://link.mercadopago.com.ar/${encodeURIComponent(raw.replace(/^@/, ""))}`;
+        }
+        let u;
+        try { u = new URL(raw); } catch { throw new Error("El enlace de Mercado Pago no es una URL válida."); }
+        const title = (els.genMpTitle.value || "").trim() || "Paga con Mercado Pago";
+        const slug = title.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 28) || "mercadopago";
+        return {
+          kind,
+          payload: u.href,
+          filename: `qr-mercadopago-${slug}.png`,
+          cardFilename: `tarjeta-mercadopago-${slug}.png`,
+          cardMeta: {
+            header: "💳 Paga con Mercado Pago",
+            subHeader: "Escanea con la cámara o la app de Mercado Pago",
+            title,
+            subtitle: u.hostname,
+            payload: u.href,
+            accent: "#009ee3",
+          },
+        };
+      }
+
+      if (kind === "google_review") {
+        const raw = (els.genGmapsInput.value || "").trim();
+        if (!raw) throw new Error("Ingresa el enlace de reseña de Google Maps o el Place ID.");
+        let href = "";
+        if (/^https?:\/\//i.test(raw)) {
+          try { href = new URL(raw).href; } catch { throw new Error("El enlace de Google Maps no es válido."); }
+        } else if (/^[A-Za-z0-9_-]{10,}$/.test(raw)) {
+          href = `https://search.google.com/local/writereview?placeid=${encodeURIComponent(raw)}`;
+        } else {
+          throw new Error("Pega un enlace https://... de Google o un Place ID válido (ej. ChIJ...).");
+        }
+        const name = (els.genGmapsName.value || "").trim() || "Tu opinión nos ayuda mucho";
+        const slug = name.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 28) || "resena";
+        return {
+          kind,
+          payload: href,
+          filename: `qr-resena-google-${slug}.png`,
+          cardFilename: `tarjeta-resena-google-${slug}.png`,
+          cardMeta: {
+            header: "⭐ ¡Déjanos tu reseña en Google!",
+            subHeader: "Escanea con la cámara de tu celular",
+            title: name,
+            subtitle: "¡Gracias por valorar nuestro servicio!",
+            payload: href,
+            accent: "#1a73e8",
+          },
+        };
+      }
+
+      if (kind === "whatsapp") {
+        const phone = (els.genWaPhone.value || "").replace(/\D+/g, "");
+        if (phone.length < 7) throw new Error("Ingresa un número de WhatsApp válido con código de país (solo dígitos).");
+        const msg = (els.genWaMsg.value || "").trim();
+        const href = msg ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : `https://wa.me/${phone}`;
+        return {
+          kind,
+          payload: href,
+          filename: `qr-whatsapp-${phone}.png`,
+          cardFilename: `tarjeta-whatsapp-${phone}.png`,
+          cardMeta: {
+            header: "💬 Escríbenos por WhatsApp",
+            subHeader: "Escanea para iniciar un chat directo",
+            title: `+${phone}`,
+            subtitle: msg || "Atención directa por WhatsApp",
+            payload: href,
+            accent: "#16a34a",
+          },
+        };
+      }
+
+      if (kind === "url") {
+        let raw = (els.genUrlHref.value || "").trim();
+        if (!raw) throw new Error("Ingresa una dirección web (URL).");
+        if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
+        let u;
+        try { u = new URL(raw); } catch { throw new Error("La dirección web no es válida."); }
+        const title = (els.genUrlTitle.value || "").trim() || u.hostname;
+        const slug = u.hostname.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 28) || "enlace";
+        return {
+          kind,
+          payload: u.href,
+          filename: `qr-enlace-${slug}.png`,
+          cardFilename: `tarjeta-enlace-${slug}.png`,
+          cardMeta: {
+            header: "🌐 Escanea para visitar",
+            subHeader: "Abre el enlace desde tu cámara",
+            title,
+            subtitle: u.hostname,
+            payload: u.href,
+            accent: "#0284c7",
+          },
+        };
+      }
+
+      if (kind === "contact") {
+        const name = (els.genVcName.value || "").trim();
+        const phone = (els.genVcPhone.value || "").trim();
+        const email = (els.genVcEmail.value || "").trim();
+        const org = (els.genVcOrg.value || "").trim();
+        if (!name) throw new Error("Ingresa al menos el nombre completo del contacto.");
+        const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${name}`, `N:${name};;;;`];
+        if (org) lines.push(`ORG:${org}`);
+        if (phone) lines.push(`TEL;TYPE=CELL:${phone}`);
+        if (email) lines.push(`EMAIL:${email}`);
+        lines.push("END:VCARD");
+        const payload = lines.join("\n");
+        const slug = name.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 28) || "contacto";
+        return {
+          kind,
+          payload,
+          filename: `qr-contacto-${slug}.png`,
+          cardFilename: `tarjeta-contacto-${slug}.png`,
+          cardMeta: {
+            header: "👤 Guardar contacto",
+            subHeader: "Escanea para añadir a tu agenda",
+            title: name,
+            subtitle: [org, phone || email].filter(Boolean).join(" · "),
+            payload,
+            accent: "#4f46e5",
+          },
+        };
+      }
+
+      const txt = (els.genTextVal.value || "").trim();
+      if (!txt) throw new Error("Escribe el texto que quieres convertir en código QR.");
+      return {
+        kind: "text",
+        payload: txt,
+        filename: "qr-texto.png",
+        cardFilename: "tarjeta-qr-texto.png",
+        cardMeta: {
+          header: "📝 Código QR de texto",
+          subHeader: "Escanea para leer el contenido",
+          title: txt.slice(0, 32),
+          subtitle: "Contenido en texto plano",
+          payload: txt,
+          accent: "#334155",
+        },
+      };
+    }
+
+    function updateGenTypeVisibility() {
+      const active = els.genType.value;
+      for (const [k, node] of Object.entries(els.genFieldGroups)) {
+        if (node) node.hidden = k !== active;
+      }
+      els.genError.hidden = true;
+      els.genResult.hidden = true;
+    }
+
+    els.genType.addEventListener("change", updateGenTypeVisibility);
     els.genSecurity.addEventListener("change", () => {
       const open = els.genSecurity.value === "OPEN";
       els.genPwWrap.hidden = open; els.genPassword.disabled = open;
@@ -1665,19 +1895,13 @@
       e.preventDefault();
       els.genError.hidden = true;
       try {
-        const creds = {
-          ssid: els.genSsid.value,
-          displaySsid: safeDisplay(els.genSsid.value),
-          security: els.genSecurity.value,
-          password: els.genSecurity.value === "OPEN" ? null : els.genPassword.value,
-          hidden: els.genHidden.checked,
-        };
-        const uri = serializeWifiUri(creds);
-        renderQrCanvas(els.genCanvas, uri, els.genDark.checked);
-        state.lastGenCreds = creds;
-        els.genUri.textContent = uri;
+        const built = buildGeneratedQr();
+        renderQrCanvas(els.genCanvas, built.payload, els.genDark.checked);
+        state.lastGen = built;
+        state.lastGenCreds = built.wifiCreds || null;
+        els.genUri.textContent = built.payload;
         els.btnDlQr.href = els.genCanvas.toDataURL("image/png");
-        els.btnDlQr.download = `wifi-qr-${creds.ssid.replace(/[^a-zA-Z0-9_-]+/g, "_") || "red"}.png`;
+        els.btnDlQr.download = built.filename;
         els.genResult.hidden = false;
       } catch (err) {
         els.genError.textContent = err.message || "Error al generar QR.";
@@ -1686,11 +1910,14 @@
       }
     });
     els.btnDlCard.addEventListener("click", () => {
-      if (!state.lastGenCreds) return;
-      downloadUrl(
-        renderPrintableCard(els.cardCanvas, state.lastGenCreds, els.genCardPw.checked),
-        `tarjeta-wifi-${state.lastGenCreds.ssid.replace(/[^a-zA-Z0-9_-]+/g, "_") || "red"}.png`
-      );
+      if (!state.lastGen) return;
+      const dataUrl = state.lastGen.wifiCreds
+        ? renderPrintableCard(els.cardCanvas, state.lastGen.wifiCreds, els.genCardPw.checked)
+        : renderGenericPrintableCard(els.cardCanvas, state.lastGen.cardMeta);
+      downloadUrl(dataUrl, state.lastGen.cardFilename);
+    });
+    els.btnGenInspect.addEventListener("click", () => {
+      if (state.lastGen && state.lastGen.payload) renderInspection(state.lastGen.payload);
     });
 
     els.btnCloseInspect.addEventListener("click", () => {
